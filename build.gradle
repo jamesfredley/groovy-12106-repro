@@ -1,0 +1,31 @@
+plugins {
+    id 'groovy'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'apache-snapshots'
+        url = 'https://repository.apache.org/content/groups/snapshots'
+        mavenContent { snapshotsOnly() }
+    }
+}
+
+dependencies {
+    implementation 'org.apache.groovy:groovy:5.0.7-SNAPSHOT'
+}
+
+// Always re-resolve the Groovy SNAPSHOT so the repro tracks the latest GROOVY_5_0_X build.
+configurations.all {
+    resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
+}
+
+tasks.named('compileGroovy') {
+    groovyOptions.parameters = true
+}
