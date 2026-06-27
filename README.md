@@ -76,6 +76,29 @@ real traits still fail to resolve the inherited static even with the cast (error
 parent helper body into each sub-trait. A proper STC fix in Groovy would let Grails delete that
 duplication.
 
+## Call forms tried (every workaround that resolves a sub-trait -> parent-trait static)
+
+Every alternative to inlining was tested both standalone (this repo's shapes) and in the
+**full** `grails-data-graphql-core` module. None is usable in the real module:
+
+| Call form (in the child trait body) | Minimal standalone | Full Grails module |
+|---|---|---|
+| `Parent.withDelegate(closure, arg)` (qualified) | FAIL `java.lang.Class#withDelegate` | FAIL |
+| `withDelegate(closure, arg)` (unqualified, subtype arg) | FAIL `Child$Trait$Helper#withDelegate(Class, ...)` | FAIL |
+| `withDelegate(closure, (Object) arg)` (cast to exact param type) | compiles | FAIL `Child#withDelegate(Closure, Object)` |
+| `this.withDelegate(closure, arg)` (subtype arg) | FAIL `Child$Trait$Helper#withDelegate(Class, ...)` | FAIL |
+| `Parent.super.withDelegate(closure, arg)` | compiles | **`BUG! ... unexpected NullPointerException` in phase 'semantic analysis'** (compiler crash) |
+| `@groovy.transform.Virtual` on the static + any of the above | no change | no change |
+| Inline the helper body in each child trait | n/a | **works** (current Grails workaround) |
+
+Two things stand out for the Groovy team:
+
+1. Call forms that compile in a minimal repro (`(Object)` cast, `Parent.super.m()`) do **not**
+   compile in the real module, so a minimal "it works for me" check is misleading - the bug's
+   surface is wider than the minimal repro.
+2. `Parent.super.withDelegate(...)` **crashes the compiler** with a `NullPointerException` during
+   semantic analysis in the real module, which is a separate defect worth fixing regardless.
+
 ## History / context
 
 - `@Anchored` (GROOVY-12093) made this resolve, but it was voted down by the Groovy PMC and
